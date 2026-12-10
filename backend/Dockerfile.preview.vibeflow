@@ -1,0 +1,22 @@
+FROM python:3.11-slim
+
+# Rootless-podman userns fix: apt's privilege drop to _apt (gid 65534) fails
+# with "setgroups 65534 failed" during build; run apt unsandboxed instead.
+RUN printf 'APT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/99-vf-preview-sandbox
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg libgl1 libegl1 libgles2 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+COPY models ./models
+
+RUN mkdir -p data/uploads data/outputs
+
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
